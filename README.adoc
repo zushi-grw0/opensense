@@ -1,0 +1,78 @@
+= opensense
+:toc:
+
+DualSense (PlayStation 5) controller support on jailbroken PlayStation 4s
+
+
+[quote]
+____
+Note: I have only tested opensense for firmwares: *13.04*, *13.50*, *13.52* and *14.00*.
+I assume opensense will work for all 13.xx firmwares...
+And for the others i am very unsure.
+____
+
+== The method
+
+The PlayStation 4 kernel only recognizes DualShock 4 IDs (0x05C4 and 0x09CC). Therefore, a DualSense controller will be rejected (0x0CE6). This payload runs in userspace and calls syscall 11, which is kexec, to execute a callback in Ring 0. This callback reads the kernel base from LSTAR, scans the kernel text for the CMP instructions holding those pad IDs, and rewires the value so the DualSense matches the DualShock 4 checks. The kernel will now treat our DualSense as a DualShock 4 controller/pad.
+
+The payload opens `/dev/bt`, decodes the DualSense HID reports, and then routes the input through a virtual pad.
+
+== How do i get this payload to work?
+
+Now... first thing im gonna knock out is that YOU NEED A JAILBROKEN PLAYSTATION 4!!! YOU NEED ONE
+
+And a computer running one of these 3 operating systems: *macOS*, *Linux* or *FreeBSD* *[And possibly windows? i dunno about windows tbh?]*, since the toolchain is OpenOrbis.
+I am using FreeBSD, so the toolchain dir is `/usr/local/OpenOrbis-PS4-Toolchain`, and the makefile already points there... if you somehow have OpenOrbis installed on FreeBSD, skip this change, but you will most likely need to change `*TOOLCHAIN*` in the POSIX makefile to your own path.
+Build with `make` and an `opensense.elf` file will show up... now save this for later.
+
+There are 2 ways to run this.
+
+=== The automatic way, plugins.ini
+
+GoldHEN loads everything listed in `/data/GoldHEN/plugins.ini` every time GoldHEN boots.
+
+. put `opensense.elf` to `/data/GoldHEN/plugins/` on the console (GoldHEN runs an FTP server on port 2121, so point your client at 192.xxx.x.xx:2121.. using any ftp client you have, like for example filezilla)
+. now add this path under `[default]` in `/data/GoldHEN/plugins.ini`
++
+[source,ini]
+----
+[default]
+/data/GoldHEN/plugins/opensense.elf
+----
++
+. reboot the console. bam!
+
+=== The manual way [wouldn't do unless you're developing]
+
+Needs https://www.dest-unreach.org/socat/[socat] on your computer, and GoldHEN's payload loader listening on the console.
+
+[source,shell]
+----
+# Note you may need to change the IP
+make send
+----
+
+[source,shell]
+----
+# Or you can do this:
+make PS4_HOST=192.xxx.x.xx
+----
+
+== Uninstalling [If you did the automatic way]
+Remove the line from `plugins.ini`, delete the elf from `/data/GoldHEN/plugins`, then reboot once. Yes, rebooting it resets the memory completely.
+
+== Uninstalling [For manual way]
+Just reboot your console. Thats all you got to do.
+
+== Credits
+
+* https://github.com/Diramix[Diram1x], the bluetooth allowlist patching and DualSense over BT research
+* https://github.com/ChiricoG/OneFamily[ChiricoG's OneFamily], kernel allowlist technique and the `/dev/bt` ioctls
+* https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c[Linux's hid-playstation.c file]
+* https://github.com/ps4-payload-dev/sdk[ps4-payload-dev/sdk], the idea behind the `make send` target
+* https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain[OpenOrbis PS4 Toolchain]
+* https://github.com/GoldHEN/GoldHEN[GoldHEN]
+* https://www.freebsd.org/[FreeBSD Project]
+
+== License
+opensense is licensed under the 0BSD license, see link:LICENSE[the LICENSE file].
