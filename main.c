@@ -308,6 +308,8 @@ static uint64_t s_bt_address;
 static uint64_t s_last_input_us;
 static bool s_gap_neutral;
 static uint8_t s_rumble_seq;
+static bool s_output_ready;
+static bool s_output_force;
 
 static void ds_decode_common(const uint8_t *data, size_t len)
 {
@@ -433,6 +435,8 @@ static void handle_report(const uint8_t *report, size_t length)
     if (!s_bt_connected)
     {
         s_bt_connected = true;
+        s_output_ready = false;
+        s_output_force = true;
     }
 
     s_last_input_us = os_time_us();
@@ -627,13 +631,40 @@ int os_bt_poll(void)
 
     return processed != 0;
 }
-void os_bt_send_rumble(uint8_t large, uint8_t small, const uint8_t color[3])
+
+static void bt_send_output(uint8_t *out)
 {
     OsBtSendReq req;
-    uint8_t out[78];
     uint32_t crc;
+
+    crc = crc32_prefix(0xA2, out, 74);
+    for (unsigned i = 0; i < 4; i++)
+        out[74 + i] = crc >> (8 * i);
+
+    memset(&req, 0, sizeof(req));
+    req.address = s_bt_address;
+    req.buffer = out;
+    req.size = 78;
+    req.report_id = 0x31;
+    os_ioctl(s_bt_fd, BT_IOCTL_SEND_REPORT, &req);
+}
+
+void os_bt_send_rumble(uint8_t large, uint8_t small, const uint8_t color[3])
+{
+    uint8_t out[78];
     if (s_bt_fd < 0 || !s_bt_connected || !s_bt_address)
         return;
+    if (!s_output_ready)
+    {
+        memset(out, 0, sizeof(out));
+        out[0] = 0x31;
+        out[1] = (s_rumble_seq++ & 0x0F) << 4;
+        out[2] = 0x10;
+        out[41] = 0x02;
+        out[44] = 0x02;
+        bt_send_output(out);
+        s_output_ready = true;
+    }
     memset(out, 0, sizeof(out));
     out[0] = 0x31;
     // count raised each send so repeat frames never read as copies!
@@ -646,9 +677,9 @@ void os_bt_send_rumble(uint8_t large, uint8_t small, const uint8_t color[3])
     out[46] = 0x04; // player leds
     if (color)
     {
-        out[47] = color[0];
-        out[48] = color[1];
-        out[49] = color[2];
+        out[47] = color[0] > 63 ? 255 : (uint8_t)(color[0] * 4);
+        out[48] = color[1] > 63 ? 255 : (uint8_t)(color[1] * 4);
+        out[49] = color[2] > 63 ? 255 : (uint8_t)(color[2] * 4);
     }
     else
     {
@@ -656,15 +687,7 @@ void os_bt_send_rumble(uint8_t large, uint8_t small, const uint8_t color[3])
         out[48] = 112;
         out[49] = 209;
     }
-    crc = crc32_prefix(0xA2, out, 74);
-    for (unsigned i = 0; i < 4; i++)
-        out[74 + i] = crc >> (8 * i);
-    memset(&req, 0, sizeof(req));
-    req.address = s_bt_address;
-    req.buffer = out;
-    req.size = sizeof(out);
-    req.report_id = 0x31;
-    os_ioctl(s_bt_fd, BT_IOCTL_SEND_REPORT, &req);
+    bt_send_output(out);
 }
 
 bool os_bt_connected(void)
@@ -723,7 +746,8 @@ int main(void)
 
             if (os_vpad_get_rumble(&large, &small, color) == 0)
             {
-                bool changed = (large != last_large) ||
+                bool changed = s_output_force ||
+                    (large != last_large) ||
                     (small != last_small) ||
                     (color[0] != last_color[0]) ||
                     (color[1] != last_color[1]) ||
@@ -739,7 +763,10 @@ int main(void)
                     last_rumble_us = now;
 
                     if (os_bt_connected())
+                    {
                         os_bt_send_rumble(large, small, color);
+                        s_output_force = false;
+                    }
                 }
             }
         }
