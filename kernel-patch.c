@@ -27,44 +27,50 @@
 #define PID_DIR "/data/opensense"
 #define DATA_DIR "/data"
 
-// These are libc stubs required by the bare link...
-// Most of these are just wrappers to be honest
+// It’s a libc stub. FreeBSD defines ```errno``` as
+// ```(*__error())```,
+// so ```__error()``` has to return a pointer to the int. That’s how both reading and assigning errno work.
 static int s_dummy_errno;
 int *__error(void)
 {
     return &s_dummy_errno;
 }
-
+// Link stub for dynamic TLS helper
+// (m is really a struct tls_index *: module id + TLS offset)
+// Nothing here performs a dynamic TLS access
+// NULL is never dereferenced
+// This exists just for the bare link.
 void *__tls_get_addr(void *m)
 {
     return NULL;
 }
-
+// open(2) returns a fd, negative on failure (the mode should only matter with ```O_CREAT_```)
 int os_open(const char *path, int flags, int mode)
 {
     return (int)os_syscall(SYS_OPEN, (long)path, flags, mode, 0, 0, 0);
 }
-
+// read(2) returns bytes read. 0 at EOF, and negative on failure.
 int os_read(int fd, void *buf, size_t count)
 {
     return (int)os_syscall(SYS_READ, fd, (long)buf, (long)count, 0, 0, 0);
 }
-
+// write(2) returns bytes written. negative on failure.
 int os_write(int fd, const void *buf, size_t count)
 {
     return (int)os_syscall(SYS_WRITE, fd, (long)buf, (long)count, 0, 0, 0);
 }
-
+// close(2) avoid closing it more than once
+// as the descriptor number will maybe get reused by the system
 int os_close(int fd)
 {
     return (int)os_syscall(SYS_CLOSE, fd, 0, 0, 0, 0, 0);
 }
-
+// mkdir(2) create a directory. used to make sure the directory exists
 int os_mkdir(const char *path, int mode)
 {
     return (int)os_syscall(SYS_MKDIR, (long)path, mode, 0, 0, 0, 0);
 }
-
+// ioctl(2) something device specific. request is ```u_long``` wide like *BSD's cmd
 int os_ioctl(int fd, unsigned long request, void *arg)
 {
     return (int)os_syscall(SYS_IOCTL, fd, (long)request, (long)arg, 0, 0, 0);
