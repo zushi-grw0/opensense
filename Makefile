@@ -41,7 +41,7 @@ clean:
 	rm -f $(OBJS) $(TARGET)
 
 # Change me
-PS4_HOST = 10.159.7.36
+PS4_HOST = 192.168.0.58
 # You don't need to change the ```PS4_PORT``` unlesss......???
 PS4_PORT = 9090
 

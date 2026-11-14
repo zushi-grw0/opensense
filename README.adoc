@@ -6,7 +6,7 @@ DualSense (PlayStation 5) controller support on jailbroken PlayStation 4s
 
 [quote]
 ____
-Note: I have only tested opensense for firmwares: *13.04*, *13.50*, *13.52* and *14.00*.
+Note: I have only tested opensense for firmwares: *13.04*, *13.50*, *13.52*, *14.00* and *14.02*.
 I assume opensense will work for all 13.xx firmwares...
 And for the others i am very unsure.
 ____
@@ -69,6 +69,7 @@ Just reboot your console. Thats all you got to do.
 * https://github.com/Diramix[Diram1x], the bluetooth allowlist patching and DualSense over BT research
 * https://github.com/ChiricoG/OneFamily[ChiricoG's OneFamily], kernel allowlist technique and the `/dev/bt` ioctls
 * https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c[Linux's hid-playstation.c file]
+* https://github.com/shadps4-emu/shadPS4[shadPS4], the real ScePadData field name.
 * https://github.com/ps4-payload-dev/sdk[ps4-payload-dev/sdk], the idea behind the `make send` target
 * https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain[OpenOrbis PS4 Toolchain]
 * https://github.com/GoldHEN/GoldHEN[GoldHEN]
@@ -76,3 +77,6 @@ Just reboot your console. Thats all you got to do.
 
 == License
 opensense is licensed under the 0BSD license, see link:LICENSE[the LICENSE file].
+
+== What i **MAY** won't support
+- USB support
