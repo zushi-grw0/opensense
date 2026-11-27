@@ -31,7 +31,7 @@ There are 2 ways to run this.
 
 GoldHEN loads everything listed in `/data/GoldHEN/plugins.ini` every time GoldHEN boots.
 
-. put `opensense.elf` to `/data/GoldHEN/plugins/` on the console (GoldHEN runs an FTP server on port 2121, so point your client at 192.xxx.x.xx:2121.. using any ftp client you have, like for example filezilla)
+. put `opensense.elf` to `/data/GoldHEN/plugins/` on the console (GoldHEN runs an FTP server on port 2121, so point your client at 192.xxx.x.xx:2121. using any ftp client you have, like for example filezilla)
 . now add this path under `[default]` in `/data/GoldHEN/plugins.ini`
 +
 [source,ini]
@@ -55,14 +55,14 @@ make send
 [source,shell]
 ----
 # Or you can do this:
-make PS4_HOST=192.xxx.x.xx
+make send PS4_HOST=192.xxx.x.xx
 ----
 
 == Uninstalling [If you did the automatic way]
 Remove the line from `plugins.ini`, delete the elf from `/data/GoldHEN/plugins`, then reboot once. Yes, rebooting it resets the memory completely.
 
 == Uninstalling [For manual way]
-Just reboot your console. Thats all you got to do.
+Just reboot your console. That's all you got to do.
 
 == Credits
 
@@ -78,5 +78,11 @@ Just reboot your console. Thats all you got to do.
 == License
 opensense is licensed under the 0BSD license, see link:LICENSE[the LICENSE file].
 
-== What i **MAY** won't support
-- USB support
+== What i will support
+- Headset jack support [Attempted for 13 days... i failed.]
+- Multicontroller support [i brought one more DualSense controller for this!]
+- Dualsense Edge [If i ever get one] [heck might even be supported already!]
+
+== What i cannot support
+- USB support.
+- Possibly Headset jack support [If i fail again]

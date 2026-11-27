@@ -5,7 +5,7 @@ TOOLCHAIN = /usr/local/OpenOrbis-PS4-Toolchain
 CC  = clang
 LD  = ld.lld
 CFLAGS  = --target=x86_64-pc-freebsd12-elf -fPIC -mno-red-zone -funwind-tables \
-          -fno-delete-null-pointer-checks -c -O2 -Wall \
+          -fno-delete-null-pointer-checks -c -O2 -mtune=btver2 -Wall \
           -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
           -I. -D__PS4__ -D__ORBIS__
 LDFLAGS = -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \

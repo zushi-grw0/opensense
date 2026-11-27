@@ -4,8 +4,8 @@ extern uint64_t o_rdmsr32(uint32_t msr);
 
 typedef struct
 {
-    uint64_t cr0;                           // cr0 before the WP clear
-    uint64_t flags;                         // rflags before cli
+    uint64_t cr0; // cr0 before the WP clear
+    uint64_t flags; // rflags before cli
 } o_priv_state_t;
 extern o_priv_state_t o_priv_enter(void);
 extern void o_priv_exit(uint64_t cr0, uint64_t flags);
@@ -14,21 +14,22 @@ extern void o_serialize(void);
 #define LSTAR_XFAST_OFFSET 0x1C0ull
 #define AOB_SCAN_START 0x004E0000u
 #define AOB_SCAN_END 0x00660000u
-#define MAX_SCAN_VIDS 8
+#define MAX_SCAN_VIDS 12
 #define MAX_SCAN_PIDS 8
 #define MAX_PAIRS 6
 
-static inline bool is_cmp_imm32(const uint8_t *p)
+static inline bool
+is_cmp_imm32(const uint8_t *p)
 {
     uint8_t b1 = p[-1];
     uint8_t b2 = p[-2];
     uint8_t b3 = p[-3];
 
-    // 3d opcode = cmp eax, imm32. the old pad id sits right after it
+    // 3d opcode, cmp eax, imm32, old pad id sits right after it
     if (b1 == 0x3D)
         return true;
 
-    // 81 /7 = cmp r/m32, imm32. same deal
+    // 81 /7 = cmp r/m32, imm32, same deal
     if (b2 == 0x81 && ((b1 >> 3) & 7) == 7)
         return true;
     if (b3 == 0x81 && ((b2 >> 3) & 7) == 7)
@@ -36,7 +37,8 @@ static inline bool is_cmp_imm32(const uint8_t *p)
     return false;
 }
 
-static uint64_t kernel_base_from_lstar(void)
+static uint64_t
+kernel_base_from_lstar(void)
 {
     uint64_t lstar = o_rdmsr32(LSTAR_MSR);
     if ((lstar >> 48) != 0xFFFF)
@@ -44,7 +46,26 @@ static uint64_t kernel_base_from_lstar(void)
     return lstar - LSTAR_XFAST_OFFSET;
 }
 
-static int scan_cmp_imm(uint64_t base, uint64_t start, uint64_t end, uint32_t value, uint32_t *out, int max)
+static int
+select_vid_cluster(const uint32_t *raw, int n_raw, uint32_t *out)
+{
+    for (int s = 0; s + 4 < n_raw; s++)
+    {
+        uint32_t span = raw[s + 4] - raw[s];
+        uint32_t d01 = raw[s + 1] - raw[s];
+
+        if (span <= 0x8000u && d01 >= 0x400u && d01 <= 0x1000u)
+        {
+            for (int i = 0; i < 5; i++)
+                out[i] = raw[s + i];
+            return 5;
+        }
+    }
+    return 0;
+}
+
+static int
+scan_cmp_imm(uint64_t base, uint64_t start, uint64_t end, uint32_t value, uint32_t *out, int max)
 {
     int count = 0;
     uint64_t addr;
@@ -65,7 +86,8 @@ static int scan_cmp_imm(uint64_t base, uint64_t start, uint64_t end, uint32_t va
     return count > max ? max : count;
 }
 
-static int pair_offsets(const uint32_t *vid, int n_vid, const uint32_t *pid, int n_pid, uint32_t out[2 * MAX_PAIRS])
+static int
+pair_offsets(const uint32_t *vid, int n_vid, const uint32_t *pid, int n_pid, uint32_t out[2 * MAX_PAIRS])
 {
     bool used[MAX_SCAN_PIDS];
     int pairs = 0;
@@ -129,7 +151,8 @@ static int pair_offsets(const uint32_t *vid, int n_vid, const uint32_t *pid, int
     return pairs;
 }
 
-static int find_sony_before(uint64_t base, uint32_t pid_off, uint32_t *out_vid)
+static int
+find_sony_before(uint64_t base, uint32_t pid_off, uint32_t *out_vid)
 {
     uint32_t vids[MAX_SCAN_VIDS];
     uint32_t start = pid_off > 0x1000 ? (pid_off - 0x1000) : AOB_SCAN_START;
@@ -143,7 +166,8 @@ static int find_sony_before(uint64_t base, uint32_t pid_off, uint32_t *out_vid)
     return 0;
 }
 
-static int scan_already_patched(uint64_t base, OsPatchRequest *req)
+static int
+scan_already_patched(uint64_t base, OsPatchRequest *req)
 {
     uint32_t pids[MAX_SCAN_PIDS];
     uint32_t pairs[2 * MAX_PAIRS];
@@ -173,31 +197,28 @@ static int scan_already_patched(uint64_t base, OsPatchRequest *req)
     for (int i = 0; i < n_pairs * 2; i++)
         req->offsets[i] = pairs[i];
 
-    req->used_dynamic = 1;
-    req->already_patched = 1;
-    req->detail_code = 0;
     return 0;
 }
 
-static int dynamic_scan(uint64_t base, OsPatchRequest *req)
+static int
+dynamic_scan(uint64_t base, OsPatchRequest *req)
 {
+    uint32_t raw[MAX_SCAN_VIDS];
     uint32_t vids[MAX_SCAN_VIDS];
     uint32_t pids[MAX_SCAN_PIDS];
     uint32_t pairs[2 * MAX_PAIRS];
-    int n_vid, n_pid, n_pairs;
+    int n_raw, n_vid, n_pid, n_pairs;
 
-    req->already_patched = 0;
+    n_raw = scan_cmp_imm(base, AOB_SCAN_START, AOB_SCAN_END, TM_VID, raw, MAX_SCAN_VIDS);
+    n_vid = select_vid_cluster(raw, n_raw, vids);
 
-    n_vid = scan_cmp_imm(base, AOB_SCAN_START, AOB_SCAN_END, TM_VID, vids, MAX_SCAN_VIDS);
-
-    if (n_vid < 5 || n_vid > 6)
+    if (n_vid < 5)
     {
-        // Okay... Maybe just maybe a previous run might have left the table patched
-        // so recover that shit!!!!
+        // a previous run may have left the table patched already,
+        // so recover those pairs instead of failing
         if (scan_already_patched(base, req) == 0)
             return 0;
 
-        req->detail_code = 0x310 + n_vid;
         return -1;
     }
 
@@ -214,48 +235,39 @@ static int dynamic_scan(uint64_t base, OsPatchRequest *req)
     }
 
     if (n_pid < 5)
-    {
-        req->detail_code = 0x320 + n_pid;
         return -1;
-    }
 
     n_pairs = pair_offsets(vids, n_vid, pids, n_pid, pairs);
     if (n_pairs < 5)
-    {
-        req->detail_code = 0x330 + n_pairs;
         return -1;
-    }
 
     req->pair_count = (uint32_t)n_pairs;
     for (int i = 0; i < n_pairs * 2; i++)
         req->offsets[i] = pairs[i];
 
-    req->used_dynamic = 1;
-    req->detail_code = 0;
     return 0;
 }
 
-// the callback actually gets from syscall 11... which is sys_kexec:
-// kernel invokes fn(td, uap)... param one is the kernel thread
-// pointer, never ours!!! param 2 = the kernel copy of the args...
-// function = arg0 = the fn we passed in. request = arg1 = whatever
-// os_patch_apply sent as the 2nd syscall arg...
+/*
+ * syscall 11 is sys_kexec, so the callback gets kernel args:
+ * parameter 1 is the kernel thread, parameter 2 is the kernel copy of args.
+ * in that copy, function is patch_cb and request is from os_patch_apply
+ */
 typedef struct
 {
     void *function;
     OsPatchRequest *request;
 } OsPatchArgs;
 
-static int patch_cb(void *thread, OsPatchArgs *args)
+static int
+patch_cb(void *thread, OsPatchArgs *args)
 {
     OsPatchRequest *req;
     uint64_t base;
-    uint32_t offsets[12];
-    uint32_t total = 0;
+    uint32_t total;
     int rc;
 
-    (void)thread; // the kernel's td. trust it as the request and the scan writes
-                  // results into the thread struct... instant panic
+    (void)thread; // kernel td, don't touch it or scan writes go into thread state
     if (!args || args->function != (void *)patch_cb)
         return 22;
 
@@ -265,89 +277,57 @@ static int patch_cb(void *thread, OsPatchArgs *args)
 
     base = kernel_base_from_lstar();
     if (!base || (base & 0x3FFF) != 0)
-    {
-        req->detail_code = 0x101;
         return 22;
-    }
 
     rc = dynamic_scan(base, req);
     if (rc != 0)
         return 45;
 
     total = req->pair_count * 2;
-    for (uint32_t i = 0; i < total && i < 12; i++)
-        offsets[i] = req->offsets[i];
-
     if (total == 0 || total > 12)
-    {
-        req->detail_code = 0x102;
         return 22;
-    }
 
-    // every target gets validated before we touch anything at all
+    // validate everything before writing anything
     {
         uint32_t original = 0, patched = 0;
-
         for (uint32_t i = 0; i < total; i++)
         {
             uint32_t expect_old = (i & 1) ? TM_PID : TM_VID;
             uint32_t expect_new = (i & 1) ? DUALSENSE_PID : SONY_VID;
-            uint32_t cur = *(const volatile uint32_t *)(base + offsets[i]);
+            uint32_t cur = *(const volatile uint32_t *)(base + req->offsets[i]);
 
             if (cur == expect_old)
                 original++;
             else if (cur == expect_new)
                 patched++;
             else
-            {
-                req->detail_code = 0x100 + (int)i;
                 return 45;
-            }
         }
 
         if (original && patched)
-        {
-            req->detail_code = 0x200 + (int)original;
             return 45;
-        }
 
-        if ((!req->restore && patched == total)
-            || (req->restore && original == total))
-        {
-            req->detail_code = 0;
+        if (patched == total)
             return 0;
-        }
     }
 
     o_priv_state_t st = o_priv_enter();
-
     for (uint32_t i = 0; i < total; i++)
     {
-        uint32_t value = (i & 1)
-            ? (req->restore ? TM_PID : DUALSENSE_PID)
-            : (req->restore ? TM_VID : SONY_VID);
-        *(volatile uint32_t *)(base + offsets[i]) = value;
+        uint32_t value = (i & 1) ? DUALSENSE_PID : SONY_VID;
+        *(volatile uint32_t *)(base + req->offsets[i]) = value;
     }
-
     o_priv_exit(st.cr0, st.flags);
     o_serialize();
-
-    req->detail_code = 0;
     return 0;
 }
 
-int os_patch_apply(int restore, OsPatchRequest *out)
+int
+os_patch_apply(void)
 {
     OsPatchRequest req;
-    long rc;
-
+    int rc;
     memset(&req, 0, sizeof(req));
-    req.restore = restore;
-
-    rc = os_kexec((void *)patch_cb, &req, 0);
-
-    if (out)
-        *out = req;
-
-    return (int)rc;
+    rc = (int)os_kexec((void *)patch_cb, &req, 0);
+    return rc;
 }
