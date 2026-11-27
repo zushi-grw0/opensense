@@ -1,29 +1,42 @@
 = opensense
-:toc:
 
 DualSense (PlayStation 5) controller support on jailbroken PlayStation 4s
 
-
 [quote]
 ____
-Note: I have only tested opensense for firmwares: *13.04*, *13.50*, *13.52*, *14.00* and *14.02*.
-I assume opensense will work for all 13.xx firmwares...
-And for the others i am very unsure.
+[.lead]
+*I wanna note here that, I have only tested opensense on firmwares, 13.04, 13.50, 13.52, 14.00 and 14.02. I do not have any older firmware Playstation 4's, If you got a older firmware Playstation 4 that is jailbroken, Please contribute if you want to!!* +
+*Also i am gonna assume that all 13.xx firmwares will work fine, same for 12.xx firmwares*
 ____
 
 == The method
 
-The PlayStation 4 kernel only recognizes DualShock 4 IDs (0x05C4 and 0x09CC). Therefore, a DualSense controller will be rejected (0x0CE6). This payload runs in userspace and calls syscall 11, which is kexec, to execute a callback in Ring 0. This callback reads the kernel base from LSTAR, scans the kernel text for the CMP instructions holding those pad IDs, and rewires the value so the DualSense matches the DualShock 4 checks. The kernel will now treat our DualSense as a DualShock 4 controller/pad.
-
-The payload opens `/dev/bt`, decodes the DualSense HID reports, and then routes the input through a virtual pad.
+The PlayStation 4 Bluetooth allowlist does not include the DualSense VID and PID pair, which is `0x054C:0x0CE6`. opensense runs in userspace and calls syscall 11, which is kexec, to run a Ring 0 callback. The callback resolves the kernel base from LSTAR, scans the kernel text for `CMP` immediates holding the Thrustmaster values `0x044F` and `0x1000`, then rewrites the matching allowlist entries to Sony VID `0x054C` and DualSense PID `0x0CE6`. This lets `/dev/bt` register the DualSense. The payload then decodes DualSense HID reports and inserts decoded state into a Type 1 virtual DualShock 4 pad.
 
 == How do i get this payload to work?
 
-Now... first thing im gonna knock out is that YOU NEED A JAILBROKEN PLAYSTATION 4!!! YOU NEED ONE
+Now, the first thing I will knock out here is this: you need a jailbroken PlayStation 4 and a computer with the OpenOrbis Toolchain installed.
 
-And a computer running one of these 3 operating systems: *macOS*, *Linux* or *FreeBSD* *[And possibly windows? i dunno about windows tbh?]*, since the toolchain is OpenOrbis.
-I am using FreeBSD, so the toolchain dir is `/usr/local/OpenOrbis-PS4-Toolchain`, and the makefile already points there... if you somehow have OpenOrbis installed on FreeBSD, skip this change, but you will most likely need to change `*TOOLCHAIN*` in the POSIX makefile to your own path.
-Build with `make` and an `opensense.elf` file will show up... now save this for later.
+I am using FreeBSD, so I set `TOOLCHAIN` in the Makefile to `/usr/local/OpenOrbis-PS4-Toolchain`. If your OpenOrbis Toolchain is installed at that exact path, skip this step. Otherwise, change `TOOLCHAIN` in the POSIX `Makefile` to your own path. Also make sure `clang` and `ld.lld` are in your `PATH`.
+
+To check your environment variable:
+
+[source,shell]
+----
+echo $OO_PS4_TOOLCHAIN
+----
+
+[quote]
+____
+Just a heads up, the POSIX `Makefile` doesn't look at `$OO_PS4_TOOLCHAIN`. It uses the hardcoded `TOOLCHAIN` at the top of the file, so check that line.
+____
+
+[quote]
+____
+Another heads up, change the IP.
+____
+
+Build with `make`, and `opensense.elf` will appear. Save it for later.
 
 There are 2 ways to run this.
 
@@ -59,9 +72,11 @@ make send PS4_HOST=192.xxx.x.xx
 ----
 
 == Uninstalling [If you did the automatic way]
+
 Remove the line from `plugins.ini`, delete the elf from `/data/GoldHEN/plugins`, then reboot once. Yes, rebooting it resets the memory completely.
 
 == Uninstalling [For manual way]
+
 Just reboot your console. That's all you got to do.
 
 == Credits
@@ -75,14 +90,31 @@ Just reboot your console. That's all you got to do.
 * https://github.com/GoldHEN/GoldHEN[GoldHEN]
 * https://www.freebsd.org/[FreeBSD Project]
 
-== License
-opensense is licensed under the 0BSD license, see link:LICENSE[the LICENSE file].
+== What i will support/add
 
-== What i will support
-- Headset jack support [Attempted for 13 days... i failed.]
-- Multicontroller support [i brought one more DualSense controller for this!]
-- Dualsense Edge [If i ever get one] [heck might even be supported already!]
+* Headset jack support [Attempted for 13 days... i failed.]
+* Multicontroller support [I bought two more DualSense controllers for this!]
+* DualSense Edge
+* Debug build [with a ton of logging] [klog]
 
 == What i cannot support
-- USB support.
-- Possibly Headset jack support [If i fail again]
+
+* USB support.
+* Possibly Headset jack support [If i fail again]
+
+== FAQ
+
+. *"Ah your porting drivers?"* +
+  Answer: No. It is a userspace payload. It patches several VID/PID entries in the kernel Bluetooth allowlist, opens `/dev/bt`, decodes DualSense HID reports, and inserts the state into a virtual DualShock 4 pad. It uses the pad path the console already has.
+. *"Can I use a USB cable?"* +
+  Answer: Bluetooth only. USB support is not planned, now or later.
+. *"Does my DualSense Edge work?"* +
+  Answer: I haven't tested it. I don't own a DualSense Edge, so I can't say anything.
+. *"Can I use two or more controllers?"* +
+  Answer: One controller at a time. Multicontroller support is on the list.
+. *"Does it change my console permanently?"* +
+  Answer: The allowlist patch lives in kernel memory and lasts until reboot, so no.
+
+== License
+
+opensense is licensed under the 0BSD license, see link:./LICENSE[LICENSE].
