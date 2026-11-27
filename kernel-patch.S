@@ -1,28 +1,37 @@
 .text
 
-.globl _start
-_start:
-    pushq %rbp
-    movq %rsp, %rbp
-    andq $-16, %rsp
-    xorl %edi, %edi                // argc = 0
-    xorl %esi, %esi                // argv = NULL
-    callq main
-    movq %rax, %rdi
-    movq $1, %rax
-    syscall
+.globl o_rdmsr32
+o_rdmsr32:
+    movl %edi, %ecx
+    rdmsr
+    shlq $32, %rdx
+    orq %rdx, %rax
+    retq
 
-.globl os_syscall
-os_syscall:
-    movq %rdi, %rax                // number
-    movq %rsi, %rdi                // arg1
-    movq %rdx, %rsi                // arg2
-    movq %rcx, %rdx                // arg3
-    movq %r8, %r10                 // arg4, kernel ABI wants r10
-    movq %r9, %r8                  // arg5
-    movq 8(%rsp), %r9              // arg6, pushed by the C caller
-    syscall
-    jnc .Lsc_done
-    negq %rax                      // flip errno negative
-.Lsc_done:
+.globl o_priv_enter
+o_priv_enter:
+    pushfq
+    popq %r9                       // rflags before cli
+    cli
+    movq %cr0, %r8                 // cr0 before the WP clear
+    movq %r8, %r10
+    andq $0xFFFFFFFFFFFEFFFF, %r10 // clear WP, bit 16
+    movq %r10, %cr0
+    movq %r8, %rax                 // return .cr0
+    movq %r9, %rdx                 // return .flags
+    retq
+
+.globl o_priv_exit
+o_priv_exit:
+    movq %rdi, %cr0                // cr0 first, then rflags
+    pushq %rsi
+    popfq
+    retq
+
+.globl o_serialize
+o_serialize:
+    pushq %rbx                     // cpuid clobbers rbx
+    xorl %eax, %eax
+    cpuid
+    popq %rbx
     retq

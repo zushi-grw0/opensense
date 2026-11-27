@@ -12,8 +12,8 @@ LDFLAGS = -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \
           --eh-frame-hdr -L$(TOOLCHAIN)/lib
 LIBS    = -lc -lkernel
 
-OBJS    = main.o kernel-patch.o bt-patch.o kernel-patch_asm.o \
-          bt-patch_asm.o
+OBJS  = main.o syscalls.o kernel-patch.o syscalls_asm.o \
+        kernel-patch_asm.o
 
 TARGET  = opensense.elf
 
@@ -22,17 +22,17 @@ all: $(TARGET)
 main.o: main.c opensense.h
 	$(CC) $(CFLAGS) -o $@ main.c
 
+syscalls.o: syscalls.c opensense.h
+	$(CC) $(CFLAGS) -o $@ syscalls.c
+
 kernel-patch.o: kernel-patch.c opensense.h
 	$(CC) $(CFLAGS) -o $@ kernel-patch.c
 
-bt-patch.o: bt-patch.c opensense.h
-	$(CC) $(CFLAGS) -o $@ bt-patch.c
+syscalls_asm.o: syscalls.S
+	$(CC) $(CFLAGS) -o $@ syscalls.S
 
 kernel-patch_asm.o: kernel-patch.S
 	$(CC) $(CFLAGS) -o $@ kernel-patch.S
-
-bt-patch_asm.o: bt-patch.S
-	$(CC) $(CFLAGS) -o $@ bt-patch.S
 
 $(TARGET): $(OBJS)
 	$(LD) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
