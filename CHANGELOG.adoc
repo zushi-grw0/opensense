@@ -3,7 +3,7 @@
 *I thought hmmm, I should add a Changelog because I have been doing deep into PlayStation 4 hacking +
 So I added a Changelog. Now all notable changes to this project will be documented in this file.*
 
-== 2026.11.28 [commit: `???`]
+== 2026.11.28 [commit: `e1f1350768`]
 
 === Added
 
