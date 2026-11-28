@@ -53,6 +53,22 @@ static uint16_t s_last_touch_y[ORBIS_PAD_MAX_TOUCH_NUM];
 static bool s_ps_pulsed_once;
 static bool s_ps_press_active;
 static uint64_t s_ps_release_us;
+#ifdef DEBUG
+static bool s_dbg_vpad_add;
+static bool s_dbg_insert;
+static bool s_dbg_rumble;
+static bool s_dbg_crc;
+static bool s_dbg_get;
+static bool s_dbg_envelope;
+static bool s_dbg_output;
+static bool s_dbg_retry;
+static bool s_dbg_bt_open;
+static bool s_dbg_bt_kqueue;
+static bool s_dbg_bt_kevent;
+static bool s_dbg_bt_mask;
+static bool s_dbg_bt_patch;
+static bool s_dbg_bt_register;
+#endif
 
 /*
  * loads a ps4 system module into the process,
@@ -77,6 +93,7 @@ load_prx(const char *name, int *out_handle)
         return 0;
     }
     // -1 if both paths fail
+    dbg("prx load failed %s", name);
     return -1;
 }
 
@@ -86,6 +103,8 @@ resolve(int handle, const char *symbol)
     void *addr = NULL;
 
     os_dlsym(handle, symbol, &addr);
+    if (!addr)
+        dbg("dlsym missing %s", symbol);
     return addr;
 }
 
@@ -134,7 +153,12 @@ os_vpad_init(void)
     // this tells libScePad the process is allowed to use virtual devices,
     // without it, nothing works
     if (s_pad_privilege)
-        s_pad_privilege(1);
+    {
+        int priv_rc = s_pad_privilege(1);
+
+        if (priv_rc != 0)
+            dbg("vpad privilege rc=%d", priv_rc);
+    }
     if (!s_pad_add_device || !s_pad_insert)
     {
         return -1;
@@ -150,6 +174,8 @@ insert(const OrbisPadData *data)
     if (s_vpad_handle < 0 || !s_pad_insert)
         return -1;
     rc = s_pad_insert(s_vpad_handle, data);
+    if (rc != 0)
+        DBG_ONCE(s_dbg_insert, "vpad insert rc=%d", rc);
     return rc;
 }
 
@@ -220,6 +246,7 @@ os_vpad_open(void)
     rc = s_pad_add_device(&param, &handle);
     if (rc < 0 || handle < 0)
     {
+        DBG_ONCE(s_dbg_vpad_add, "vpad add rc=%d handle=%d", rc, handle);
         return rc < 0 ? rc : -1;
     }
     s_vpad_handle = handle;
@@ -323,11 +350,7 @@ os_vpad_send_at(const void *pad_data, uint64_t now)
         s_last_touch_y[i] = data->touch.touch[i].y;
     }
     s_last_send_us = now;
-    {
-        int rc = insert(&copy);
-
-        return rc;
-    }
+    return insert(&copy);
 }
 
 int
@@ -342,7 +365,10 @@ os_vpad_get_rumble(uint8_t *large, uint8_t *small, uint8_t color[3])
     memset(setting, 0, sizeof(setting));
     rc = s_pad_get_setting(s_vpad_handle, setting);
     if (rc != 0)
+    {
+        DBG_ONCE(s_dbg_rumble, "rumble get rc=%d", rc);
         return -1;
+    }
     *large = setting[3];
     *small = setting[4];
     color[0] = setting[5];
@@ -587,6 +613,9 @@ handle_report(const uint8_t *report, size_t length)
 
         if (expected != computed)
         {
+            DBG_ONCE(s_dbg_crc,
+                "bt crc fail expected=0x%08x computed=0x%08x",
+                expected, computed);
             return;
         }
         data = report + 2;
@@ -654,12 +683,14 @@ os_bt_init(void)
     s_bt_fd = os_open("/dev/bt", 2, 0);
     if (s_bt_fd < 0)
     {
+        DBG_ONCE(s_dbg_bt_open, "bt open rc=%d", s_bt_fd);
         return -1; // no file means no pad [give up for now.....]
     }
     // 362 is kqueue syscall
     s_bt_kq = (int)os_syscall(362, 0, 0, 0, 0, 0, 0);
     if (s_bt_kq < 0)
     {
+        DBG_ONCE(s_dbg_bt_kqueue, "bt kqueue rc=%d", s_bt_kq);
         close_transport(); // fd already opened so put it down
         return -1;
     }
@@ -670,6 +701,7 @@ os_bt_init(void)
     rc = os_syscall(363, s_bt_kq, (long)&change, 1, 0, 0, 0); // kevent
     if (rc != 0)
     {
+        DBG_ONCE(s_dbg_bt_kevent, "bt kevent add rc=%ld", rc);
         close_transport();
         return -1;
     }
@@ -677,13 +709,16 @@ os_bt_init(void)
     rc = os_write(s_bt_fd, &mask, sizeof(mask));
     if (rc != (long)sizeof(mask))
     {
+        DBG_ONCE(s_dbg_bt_mask, "bt mask rc=%ld", rc);
         close_transport();
         return -1;
     }
 
     // let the DualSense vid/pid through the kernel bthid allowlist
-    if (os_patch_apply() != 0)
+    rc = os_patch_apply();
+    if (rc != 0)
     {
+        DBG_ONCE(s_dbg_bt_patch, "bt patch rc=%ld", rc);
         close_transport();
         return -1;
     }
@@ -693,6 +728,7 @@ os_bt_init(void)
     rc = os_ioctl(s_bt_fd, BT_IOCTL_REGISTER, &device);
     if (rc != 0)
     {
+        DBG_ONCE(s_dbg_bt_register, "bt register rc=%ld", rc);
         close_transport();
         return -1;
     }
@@ -774,6 +810,10 @@ os_bt_poll(void)
             req.capacity = sizeof(report);
 
             result = os_ioctl(s_bt_fd, BT_IOCTL_GET_REPORT, &req);
+            if (result <= 0)
+                DBG_ONCE(s_dbg_get,
+                    "bt get rc=%ld ev=0x%02x addr=0x%llx", result, ev_type,
+                    (unsigned long long)address);
 
             // The kernel returns [len][0x1f] followed by the report body
             // Since len include these 2 bytes... must equal to body length + 2
@@ -783,6 +823,10 @@ os_bt_poll(void)
                 s_bt_address = address;
                 handle_report(report + 2, (size_t)(result - 2));
             }
+            else if (result >= 1)
+                DBG_ONCE(s_dbg_envelope,
+                    "bt bad envelope rc=%ld id=0x%02x tag=0x%02x", result,
+                    report[0], report[1]);
         }
 
         processed++;
@@ -806,7 +850,12 @@ bt_send_output(uint8_t *out)
     req.buffer = out;
     req.size = 78;
     req.report_id = 0x31;
-    os_ioctl(s_bt_fd, BT_IOCTL_SEND_REPORT, &req);
+    {
+        long out_rc = os_ioctl(s_bt_fd, BT_IOCTL_SEND_REPORT, &req);
+
+        if (out_rc < 0)
+            DBG_ONCE(s_dbg_output, "bt output rc=%ld", out_rc);
+    }
 }
 
 void
@@ -869,7 +918,13 @@ main(void)
         os_notify("OpenSense, Virtual pad init failed, reboot your console");
     }
 
-    bt_ok = os_bt_init() == 0;
+    {
+        int bt_rc = os_bt_init();
+
+        if (bt_rc != 0)
+            dbg("bt init rc=%d", bt_rc);
+        bt_ok = bt_rc == 0;
+    }
     if (bt_ok)
         os_notify("OpenSense daemon is ready, connect your Dualsense Controller.");
     else
@@ -887,7 +942,13 @@ main(void)
             if (now - last_bt_attempt >= BT_RETRY_US)
             {
                 last_bt_attempt = now;
-                bt_ok = os_bt_init() == 0;
+                {
+                    int bt_rc = os_bt_init();
+
+                    if (bt_rc != 0)
+                        DBG_ONCE(s_dbg_retry, "bt retry rc=%d", bt_rc);
+                    bt_ok = bt_rc == 0;
+                }
                 if (bt_ok)
                     os_notify("OpenSense daemon is ready, connect your Dualsense Controller.");
             }

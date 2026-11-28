@@ -12,12 +12,19 @@ LDFLAGS = -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \
           --eh-frame-hdr -L$(TOOLCHAIN)/lib
 LIBS    = -lc -lkernel
 
-OBJS  = main.o syscalls.o kernel-patch.o syscalls_asm.o \
+OBJS  = main.o syscalls.o kernel-patch.o ddebug.o syscalls_asm.o \
         kernel-patch_asm.o
 
 TARGET  = opensense.elf
 
 all: $(TARGET)
+
+.PHONY: DEBUG debug
+DEBUG:
+	$(MAKE) clean
+	$(MAKE) CFLAGS="$(CFLAGS) -DDEBUG" all
+
+debug: DEBUG
 
 main.o: main.c opensense.h
 	$(CC) $(CFLAGS) -o $@ main.c
@@ -27,6 +34,9 @@ syscalls.o: syscalls.c opensense.h
 
 kernel-patch.o: kernel-patch.c opensense.h
 	$(CC) $(CFLAGS) -o $@ kernel-patch.c
+
+ddebug.o: ddebug.c opensense.h
+	$(CC) $(CFLAGS) -o $@ ddebug.c
 
 syscalls_asm.o: syscalls.S
 	$(CC) $(CFLAGS) -o $@ syscalls.S

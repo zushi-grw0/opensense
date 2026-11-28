@@ -23,6 +23,21 @@ int os_load_prx(const char *path, int *out_handle);
 int os_dlsym(int handle, const char *symbol, void **out_addr);
 int os_kernel_init(void);
 int os_notify(const char *fmt, ...);
+#ifdef DEBUG
+void dbg(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+#define DBG_ONCE(flag, ...)   \
+    do                        \
+    {                         \
+        if (!(flag))          \
+        {                     \
+            (flag) = true;    \
+            dbg(__VA_ARGS__); \
+        }                     \
+    } while (0)
+#else
+#define dbg(...) ((void)0)
+#define DBG_ONCE(flag, ...) ((void)0)
+#endif
 typedef struct
 {
     uint32_t pair_count;
