@@ -79,6 +79,17 @@ Remove the line from `plugins.ini`, delete the elf from `/data/GoldHEN/plugins`,
 
 Just reboot your console. That's all you got to do.
 
+== Mirrors
+
+I have two mirrors hosted on:
+
+* https://github.com/zushi-grw0/opensense[github]
+* https://forge.blitzw.in/zushi/opensense[gitzwing]
+
+*PLEASE, PLEASE!!!! do not send pr’s to these mirrors send these to my main https://codeberg.org/zushi/opensense[codeberg] repo*
+
+if you wanna make a issue thats fine but i may not see them quickly tho! so i would suggest you to use https://codeberg.org/zushi/opensense[codeberg] for issues too!
+
 == Credits
 
 * https://github.com/Diramix[Diram1x], the bluetooth allowlist patching and DualSense over BT research
