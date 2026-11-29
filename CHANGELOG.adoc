@@ -3,7 +3,7 @@
 *I thought hmmm, I should add a Changelog because I have been doing deep into PlayStation 4 hacking +
 So I added a Changelog. Now all notable changes to this project will be documented in this file.*
 
-== 2026.11.28 [commit: `e1f1350768` & `?`]
+== 2026.11.28 [commit: `e1f1350768` & `f0159fd27d`]
 
 === Added
 
@@ -19,8 +19,8 @@ So I added a Changelog. Now all notable changes to this project will be document
 * Switched to `os_dlsym` resolution after the direct `sceKernelDebugOutText` call linked through PLT and crashed. [`e1f1350768`]
 * Added one shot flags so the same failure doesn't flood klog. [`e1f1350768`]
 * `vpad add` now logs only on failure with a one shot flag. [`e1f1350768`]
-* Separated DualSense CRC and decode into `dualsense.c`. [`?`]
-* Separated virtual pad code into `vpad.c`. [`?`]
+* Separated DualSense CRC and decode into `dualsense.c`. [`f0159fd27d`]
+* Separated virtual pad code into `vpad.c`. [`f0159fd27d`]
 
 == 2026.11.26 thru 2026.11.27 [commit: `0b59ea6dd6`]
 
