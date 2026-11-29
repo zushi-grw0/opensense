@@ -12,7 +12,7 @@ LDFLAGS = -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \
           --eh-frame-hdr -L$(TOOLCHAIN)/lib
 LIBS    = -lc -lkernel
 
-OBJS  = main.o syscalls.o kernel-patch.o ddebug.o syscalls_asm.o \
+OBJS  = main.o vpad.o syscalls.o kernel-patch.o ddebug.o dualsense.o syscalls_asm.o \
         kernel-patch_asm.o
 
 TARGET  = opensense.elf
@@ -29,6 +29,9 @@ debug: DEBUG
 main.o: main.c opensense.h
 	$(CC) $(CFLAGS) -o $@ main.c
 
+vpad.o: vpad.c opensense.h
+	$(CC) $(CFLAGS) -o $@ vpad.c
+
 syscalls.o: syscalls.c opensense.h
 	$(CC) $(CFLAGS) -o $@ syscalls.c
 
@@ -37,6 +40,9 @@ kernel-patch.o: kernel-patch.c opensense.h
 
 ddebug.o: ddebug.c opensense.h
 	$(CC) $(CFLAGS) -o $@ ddebug.c
+
+dualsense.o: dualsense.c opensense.h
+	$(CC) $(CFLAGS) -o $@ dualsense.c
 
 syscalls_asm.o: syscalls.S
 	$(CC) $(CFLAGS) -o $@ syscalls.S

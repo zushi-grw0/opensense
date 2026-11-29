@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <orbis/_types/pad.h>
 // dualsense over sony's ids, plus the thrustmaster pair,
 // so the kernel allowlist scan has both endpoints of the patch
 #define SONY_VID 0x054C
@@ -21,6 +22,23 @@ int os_usleep(uint32_t usec);
 uint64_t os_time_us(void);
 int os_load_prx(const char *path, int *out_handle);
 int os_dlsym(int handle, const char *symbol, void **out_addr);
+typedef struct
+{
+    uint64_t ident;
+    short filter;
+    uint16_t flags;
+    uint32_t fflags;
+    long data;
+    void *udata;
+} OsKevent;
+typedef struct
+{
+    long sec;
+    long nsec;
+} OsKeventTimeout;
+int os_kqueue(void);
+long os_kevent(int kq, OsKevent *changelist, int nchanges,
+    OsKevent *eventlist, int nevents, OsKeventTimeout *timeout);
 int os_kernel_init(void);
 int os_notify(const char *fmt, ...);
 #ifdef DEBUG
@@ -48,8 +66,10 @@ int os_patch_apply(void);
 #define OS_BUTTON_PS 0x010000u
 int os_vpad_init(void);
 int os_vpad_open(void);
+bool os_vpad_is_open(void);
 void os_vpad_close(void);
 void os_vpad_pump(void);
+int os_vpad_send_at(const void *pad_data, uint64_t now);
 int os_vpad_get_rumble(uint8_t *large, uint8_t *small, uint8_t color[3]);
 int os_bt_init(void);
 int os_bt_poll(void);
@@ -60,4 +80,6 @@ os_abs_diff_u8(uint8_t a, uint8_t b)
 {
     return (a > b) ? (uint32_t)(a - b) : (uint32_t)(b - a);
 }
+uint32_t os_ds_crc32(uint8_t prefix, const uint8_t *data, size_t len);
+void os_ds_decode(const uint8_t *data, size_t len, OrbisPadData *pad);
 #endif

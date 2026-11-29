@@ -12,6 +12,8 @@
 #define SYS_NANOSLEEP 240
 #define SYS_DLSYM 591
 #define SYS_LOAD_PRX 594
+#define SYS_KQUEUE 362
+#define SYS_KEVENT 363
 #define CLOCK_MONOTONIC_ 4
 
 // libc stub. freebsd defines errno as (*__error()),
@@ -168,6 +170,20 @@ os_dlsym(int handle, const char *symbol, void **out_addr)
 
     *out_addr = NULL;
     return (int)(ret < 0 ? ret : -1);
+}
+
+int
+os_kqueue(void)
+{
+    return (int)os_syscall(SYS_KQUEUE, 0, 0, 0, 0, 0, 0);
+}
+
+long
+os_kevent(int kq, OsKevent *changelist, int nchanges,
+    OsKevent *eventlist, int nevents, OsKeventTimeout *timeout)
+{
+    return os_syscall(SYS_KEVENT, kq, (long)changelist, nchanges,
+        (long)eventlist, nevents, (long)timeout);
 }
 
 // kernel exports
